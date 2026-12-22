@@ -402,7 +402,15 @@ function todayRO() {
   return new Date(Date.UTC(y, m - 1, d));
 }
 const minDate = todayRO(); minDate.setUTCDate(minDate.getUTCDate() + 1);
-const maxDate = todayRO(); maxDate.setUTCDate(maxDate.getUTCDate() + DAYS_AHEAD);
+let maxDate = plusDays(todayRO(), DAYS_AHEAD);
+function plusDays(d, n) { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; }
+// Unele conturi se pot programa mai departe: numărul de zile vine de la script
+function setDaysAhead(n) {
+  const d = plusDays(todayRO(), n || DAYS_AHEAD);
+  if (iso(d) === iso(maxDate)) return;
+  maxDate = d; renderCal();
+  if (state.loadedAt) refreshSilently(true); // dacă prima încărcare e încă în curs, fetchRange cere singur și zilele noi
+}
 let viewY = minDate.getUTCFullYear(), viewM = minDate.getUTCMonth();
 const monthIdx = (y, m) => y * 12 + m;
 
@@ -465,10 +473,16 @@ async function fetchJson(url, opts, ms) {
 }
 // Cere programul și orele ocupate pentru toate zilele; înlocuiește datele doar dacă cererea reușește
 async function fetchRange() {
-  const j = await fetchJson(APPS_SCRIPT_URL + "?action=range&from=" + iso(minDate) + "&to=" + iso(maxDate), {}, 20000);
-  if (!j.ok || !j.days) throw new Error(j.error || "Răspuns neașteptat");
+  const last = maxDate, parts = [];
+  for (let a = minDate; a <= last; a = plusDays(a, 100)) parts.push([a, plusDays(a, 99) < last ? plusDays(a, 99) : last]); // scriptul acceptă cel mult 120 de zile per cerere
+  const answers = await Promise.all(parts.map(([a, b]) => fetchJson(APPS_SCRIPT_URL + "?action=range&from=" + iso(a) + "&to=" + iso(b), {}, 20000)));
+  if (last !== maxDate) return fetchRange(); // limita s-a schimbat între timp
   const busy = {}, hours = {}, special = {};
-  for (const [d, v] of Object.entries(j.days)) { busy[d] = v.b || []; hours[d] = v.h || null; special[d] = !!v.sp; }
+  let j;
+  for (j of answers) {
+    if (!j.ok || !j.days) throw new Error(j.error || "Răspuns neașteptat");
+    for (const [d, v] of Object.entries(j.days)) { busy[d] = v.b || []; hours[d] = v.h || null; special[d] = !!v.sp; }
+  }
   state.busy = busy; state.hours = hours; state.special = special;
   if (j.meta) Object.assign(CFG, j.meta);
   state.loadedAt = Date.now();
@@ -555,9 +569,9 @@ const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
 // Memoria browserului poate lipsi (navigare privată): atunci intrarea ține doar cât pagina e deschisă
 const store = (area, key, v) => { try { const s = window[area]; if (v === undefined) return s.getItem(key) || ""; v ? s.setItem(key, v) : s.removeItem(key); } catch (e) {} return ""; };
 const account = {
-  email: "", token: "", admin: false, // admin: proprietara, care poate face programări și pe emailul unei cliente (scriptul verifică)
-  load() { try { const a = JSON.parse(store("localStorage", "programari_cont") || "{}"); this.email = a.email || ""; this.token = a.token || ""; this.admin = !!a.admin; } catch (e) {} return !!(this.email && this.token); },
-  save(email, token, admin) { this.email = email; this.token = token; this.admin = !!admin; store("localStorage", "programari_cont", email ? JSON.stringify({ email, token, admin: this.admin }) : ""); }
+  email: "", token: "", days: 0, admin: false, // admin: proprietara, care poate face programări și pe emailul unei cliente (scriptul verifică)
+  load() { try { const a = JSON.parse(store("localStorage", "programari_cont") || "{}"); this.email = a.email || ""; this.token = a.token || ""; this.admin = !!a.admin; this.days = a.days || 0; } catch (e) {} return !!(this.email && this.token); },
+  save(email, token, admin, days) { this.email = email; this.token = token; this.admin = !!admin; this.days = days || 0; store("localStorage", "programari_cont", email ? JSON.stringify({ email, token, admin: this.admin, days: this.days }) : ""); }
 };
 let codeEmail = ""; // adresa la care s-a trimis codul; goală = suntem la pasul cu emailul
 const postJson = body => fetchJson(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }, 30000);
@@ -579,8 +593,8 @@ function resetEmail() {
   $("email").value = own ? account.email : ""; $("email").readOnly = own;
   $("emailSub").textContent = own ? "· aici primești confirmarea" : "· emailul clientei, ca în foaia ta";
 }
-function enter(email, token, admin) {
-  account.save(email, token, admin); gateStep(""); resetEmail(); $("whoEmail").textContent = email;
+function enter(email, token, admin, days) {
+  account.save(email, token, admin, days); setDaysAhead(days); gateStep(""); resetEmail(); $("whoEmail").textContent = email;
   $("gate").hidden = true; $("hero").hidden = false; $("bar").hidden = false; view("book");
 }
 async function gateRun(label, work) {
@@ -600,7 +614,7 @@ async function requestCode(email) {
 }
 async function checkCode() {
   const email = codeEmail, j = await postJson({ action: "verify", email, code: $("gateCode").value });
-  if (j.ok && j.token) { enter(email, j.token, j.admin); window.scrollTo({ top: 0 }); }
+  if (j.ok && j.token) { enter(email, j.token, j.admin, j.days); window.scrollTo({ top: 0 }); }
   else gateError(j.error || "Codul nu este corect. Mai încearcă.");
 }
 ["gateEmail", "gateCode"].forEach(id => $(id).addEventListener("input", () => { $("gateMsg").hidden = true; $(id).removeAttribute("aria-invalid"); }));
@@ -635,7 +649,7 @@ async function loadMine() {
     if (j.relogin) showGate("Te rugăm să intri din nou cu emailul tău.");
     else if (j.noAccess) showGate("Acest email nu mai este pe lista de cliente. Contactează-ne dacă e o greșeală.");
     else if (!j.ok) throw new Error(j.error);
-    else renderMine(j);
+    else { if (j.days && j.days !== account.days) { account.save(account.email, account.token, account.admin, j.days); setDaysAhead(j.days); } renderMine(j); }
   } catch (e) {
     console.error(e); $("upcoming").innerHTML = ""; $("histCard").hidden = true;
     $("mineMsg").textContent = "Nu am putut încărca programările."; $("mineRetry").hidden = false;
@@ -800,7 +814,7 @@ $("again").addEventListener("click", () => {
 });
 
 $("goCal").addEventListener("click", () => goTo($("s2")));
-if (account.load()) enter(account.email, account.token, account.admin); else showGate();
+if (account.load()) enter(account.email, account.token, account.admin, account.days); else showGate();
 renderCal();
 syncVisibility();
 if (APPS_SCRIPT_URL) startRange(); // cu adresa setată, datele se încarcă în fundal încă de la intrare
