@@ -232,7 +232,7 @@ const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw6XRgiHv_tSXTb
 const TZ = "Europe/Bucharest";
 const STEP = 30;                   // orele se oferă din 30 în 30 de minute
 const DAYS_AHEAD = 70;             // cu câte zile înainte se poate face o programare
-const STALE_MS = 5 * 60 * 1000;    // disponibilitatea se reîncarcă dacă pagina stă deschisă mai mult de 5 minute
+const STALE_MS = 30 * 1000;         // disponibilitatea se reîncarcă la aproximativ 30 de secunde, cât timp pagina e pe ecran
 // Programul zilelor (luni–vineri, zilele speciale) vine din Code.gs.
 // Valorile de mai jos se folosesc DOAR în previzualizare, când adresa scriptului nu e setată.
 const DEMO = { open: 18 * 60, close: 21 * 60,
@@ -429,7 +429,7 @@ async function loadRange() {
   for (let i = 0; i < 2 && !ok; i++) { try { await fetchRange(); ok = true; } catch (e) { console.error(e); } } // a doua încercare automată
   state.loading = false; state.down = !ok; renderCal(); finishRange();
 }
-// Reîncarcă pe ascuns datele dacă sunt mai vechi de 5 minute (altcineva s-ar putea fi programat între timp)
+// Reîncarcă pe ascuns datele dacă sunt mai vechi decât STALE_MS (altcineva s-ar putea fi programat între timp)
 async function refreshSilently(quiet) {
   if (!APPS_SCRIPT_URL || state.loading || state.down || state.refreshing || state.sending) return;
   state.refreshing = true;
@@ -438,7 +438,7 @@ async function refreshSilently(quiet) {
 }
 function refreshIfStale() { if (document.visibilityState === "visible" && state.loadedAt && Date.now() - state.loadedAt > STALE_MS) refreshSilently(); }
 document.addEventListener("visibilitychange", refreshIfStale);
-setInterval(refreshIfStale, 60000);
+setInterval(refreshIfStale, 10000);
 $("retry").addEventListener("click", () => loadRange());
 
 // Afișează progresiv secțiunile: calendar după servicii, ore după zi, date după oră
