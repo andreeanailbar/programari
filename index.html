@@ -232,7 +232,6 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
       <p class="svc-hint">Poți alege o manichiură, o pedichiură sau ambele (maximum una din fiecare).</p>
       <div class="opts" id="services"></div>
       <p class="total" id="totalInfo" hidden><span id="totalTxt"></span><button type="button" class="next" id="goCal">Alege ziua ↓</button></p>
-      <p class="msg" id="svcErr" hidden role="alert"></p>
     </section>
 
     <section class="card" id="s2" style="--i:0" hidden>
@@ -380,25 +379,15 @@ function refreshServices() {
   el.hidden = !t;
   if (t) $("totalTxt").textContent = "Durată totală: " + fmtDur(t) + (t > CFG.close - CFG.open ? " · luni–vineri se termină după ora " + hhmm(CFG.close) : "");
 }
-let errTimer;
-function svcError(msg) {
-  const e = $("svcErr"); e.textContent = msg; e.hidden = false;
-  clearTimeout(errTimer); errTimer = setTimeout(() => { e.hidden = true; }, 7000);
-}
 SERVICES.forEach(s => {
   const d = document.createElement("div");
   d.className = "opt";
   d.innerHTML = `<input type="checkbox" id="svc-${s.id}" value="${s.id}"><label for="svc-${s.id}"><span class="box" aria-hidden="true"></span><span class="txt"><span class="nm">${s.name}</span><span class="desc">${s.desc}</span></span><span class="dur">${fmtDur(s.min)}</span></label>`;
   d.querySelector("input").addEventListener("change", e => {
     if (e.target.checked) {
-      const clash = SERVICES.find(x => x.cat === s.cat && x.id !== s.id && $("svc-" + x.id).checked);
-      if (clash) {
-        e.target.checked = false;
-        svcError("Poți alege o singură manichiură și o singură pedichiură. Ai deja „" + clash.name + "” bifat; debifează-o dacă vrei să schimbi.");
-        return;
-      }
+      // O singură manichiură și o singură pedichiură: alegerea nouă o înlocuiește pe cea veche de același fel
+      SERVICES.forEach(x => { if (x.cat === s.cat && x.id !== s.id) $("svc-" + x.id).checked = false; });
     }
-    $("svcErr").hidden = true;
     state.services = SERVICES.filter(x => $("svc-" + x.id).checked);
     state.time = null;
     if (!state.services.length || (state.date && !hasSlot(state.date, totalMin()))) state.date = null;
