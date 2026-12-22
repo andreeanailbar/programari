@@ -140,6 +140,26 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
 .warn{background:var(--sky);border-radius:14px;padding:10px 14px;margin:0 0 14px;font-size:14px;line-height:1.45}
 .warn p{margin:0}
 .warn ul{margin:6px 0;padding-left:18px}
+#gate{min-height:70vh;display:grid;align-items:center}
+#gateForm{display:grid;gap:12px;width:100%;max-width:360px;margin:0 auto}
+.who{margin:0 4px 12px;font-size:14px;color:var(--muted);overflow-wrap:anywhere}
+.who button{font:600 14px Figtree,sans-serif;color:var(--ink);background:none;border:0;padding:4px;text-decoration:underline;cursor:pointer}
+.tabs{display:flex;gap:8px;margin:0 0 16px}
+.tabs button,.act{font:600 15px Figtree,sans-serif;color:var(--ink);background:var(--solid);border:1.5px solid var(--line);border-radius:999px;padding:10px 16px;cursor:pointer}
+.tabs button{flex:1}
+.tabs button[aria-pressed=true]{background:var(--pink);border-color:var(--pink)}
+.act.main{background:var(--pink);border-color:var(--pink)}
+.act:disabled{opacity:.6;cursor:wait}
+.appt{background:var(--solid);border:1.5px solid var(--line);border-radius:18px;padding:14px 16px;margin-top:12px}
+.appt p{margin:0}
+.appt .when{font-weight:700}
+.appt .acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.hist{list-style:none;margin:10px 0 0;padding:0;font-size:15px}
+.hist li{padding:8px 0;border-top:1px solid var(--line)}
+.hist span{color:var(--muted)}
+#editBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:16px}
+#gateForm .who{margin:0 0 10px;text-align:center}
+#email[readonly]{opacity:.75}
 .demo{background:var(--sky);border-radius:14px;padding:10px 14px;margin-bottom:16px;font-size:14px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .toast{position:fixed;left:0;right:0;margin:0 auto;top:16px;width:fit-content;max-width:min(92vw,460px);z-index:20;background:var(--errbg);color:var(--err);border:1px solid var(--err);border-radius:14px;padding:12px 16px;font-weight:500;box-shadow:0 16px 30px -14px var(--shadow);animation:rise .3s both}
@@ -161,20 +181,52 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
 </div></div>
 
 <main>
-  <header class="hero">
+  <header class="hero" id="hero" hidden>
     <span class="badge"><span class="dot"></span>Rezervări online · luni–vineri 18:00–21:00 și zile speciale</span>
     <h1><span>Programează-te</span></h1>
     <p class="lead">Alege serviciul, ziua și ora. Primești confirmarea pe email.</p>
   </header>
   <div class="demo" id="demo" hidden>Mod demonstrativ: adresa Google Apps Script nu e setată, deci nimic nu se salvează, iar zilele tăiate din calendar sunt doar exemple, iar încărcarea calendarului este simulată (4 secunde).</div>
 
+  <div id="bar" hidden>
+    <p class="who">Contul tău: <strong id="whoEmail"></strong> · <button type="button" id="logout">Schimbă emailul</button></p>
+    <div class="tabs"><button type="button" id="tabBook" aria-pressed="true">Programare nouă</button><button type="button" id="tabMine" aria-pressed="false">Programările mele</button></div>
+  </div>
+
   <div class="done" id="done" hidden role="status">
     <h2><svg class="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M14 27l8 8 16-17"/></svg><span id="doneTitle"></span></h2>
     <p id="doneText"></p>
-    <button type="button" class="alt" id="again">Fă altă programare</button>
+    <button type="button" class="alt" id="again">Fă altă programare</button> <button type="button" class="alt" id="seeMine">Programările mele</button>
   </div>
 
-  <div id="flow">
+  <section id="gate" hidden>
+    <form id="gateForm" novalidate>
+      <input type="email" id="gateEmail" placeholder="Email" aria-label="Email" autocomplete="email" required aria-describedby="gateMsg">
+      <div id="codeStep" hidden>
+        <p class="who">Ți-am trimis un cod la <strong id="codeTo"></strong>. Verifică și folderul Spam.</p>
+        <input type="text" id="gateCode" placeholder="Codul din email" aria-label="Codul din email" inputmode="numeric" autocomplete="one-time-code" maxlength="10" aria-describedby="gateMsg">
+      </div>
+      <button class="go" id="gateBtn">Intră</button>
+      <p class="who" id="codeLinks" hidden><button type="button" id="resend">Trimite din nou</button> · <button type="button" id="otherEmail">Alt email</button></p>
+      <div class="msg" id="gateMsg" hidden role="alert"></div>
+    </form>
+  </section>
+
+  <div id="mine" hidden>
+    <section class="card">
+      <h2>Programări viitoare</h2>
+      <p class="hint" id="mineMsg" role="status"></p>
+      <button type="button" class="act" id="mineRetry" hidden style="margin-top:12px">Încearcă din nou</button>
+      <div id="upcoming"></div>
+    </section>
+    <section class="card" id="histCard" hidden>
+      <h2>Istoric</h2>
+      <ul class="hist" id="history"></ul>
+    </section>
+  </div>
+
+  <div id="flow" hidden>
+    <div class="warn" id="editBar" hidden><span id="editTxt"></span><button type="button" class="act" id="editStop">Renunță</button></div>
     <section class="card" id="s1" style="--i:1">
       <h2><span class="step">1</span>Servicii</h2>
       <p class="svc-hint">Poți alege o manichiură, o pedichiură sau ambele (maximum una din fiecare).</p>
@@ -213,7 +265,7 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
       <div class="summary" id="summary"></div>
       <p class="reqnote"><span class="req">*</span> câmp obligatoriu</p>
       <div class="field"><label for="nume">Nume <span class="req" aria-hidden="true">*</span></label><input type="text" id="nume" autocomplete="name" required aria-required="true"></div>
-      <div class="field"><label for="email">Email <span class="req" aria-hidden="true">*</span> <span class="sub">· aici primești confirmarea</span></label><input type="email" id="email" autocomplete="email" required aria-required="true"></div>
+      <div class="field"><label for="email">Email <span class="req" aria-hidden="true">*</span> <span class="sub">· aici primești confirmarea</span></label><input type="email" id="email" autocomplete="email" readonly required aria-required="true"></div>
       <div class="field"><label for="note">Mențiuni <span class="tag">opțional</span></label><textarea id="note" rows="2"></textarea></div>
       <div class="hp" aria-hidden="true"><label>Nu completa acest câmp<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="warn" id="warn" hidden role="status"></div>
@@ -231,7 +283,7 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw6XRgiHv_tSXTbMypQyGDm0YstB2_1o-MRA0KwozJaxRjxo95_3bN1dhLJ1qFOemq_/exec";
 const TZ = "Europe/Bucharest";
 const STEP = 30;                   // orele se oferă din 30 în 30 de minute
-const DAYS_AHEAD = 70;             // cu câte zile înainte se poate face o programare
+const DAYS_AHEAD = 40;             // cu câte zile înainte se poate face o programare (aceeași valoare și în cod.gs)
 const STALE_MS = 30 * 1000;         // disponibilitatea se reîncarcă la aproximativ 30 de secunde, cât timp pagina e pe ecran
 // Programul zilelor (luni–vineri, zilele speciale) vine din Code.gs.
 // Valorile de mai jos se folosesc DOAR în previzualizare, când adresa scriptului nu e setată.
@@ -261,9 +313,11 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const goTo = el => setTimeout(() => el.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }), 80);
 const state = { services: [], date: null, time: null, busy: {}, hours: {}, special: {}, loading: false, down: false,
   refreshing: false, sending: false, loadedAt: 0, rid: null, ridKey: null,
+  edit: null, // programarea care se modifică acum (din „Programările mele”), sau null
   okEmail: null }; // adresa pentru care s-a afișat deja avertismentul despre alte programări viitoare
 const fmtDur = m => (m >= 60 ? Math.floor(m / 60) + "h" : "") + (m % 60 ? " " + (m % 60) + "m" : "");
 const hhmm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+const toMin = t => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
 const monthNames = ["ianuarie","februarie","martie","aprilie","mai","iunie","iulie","august","septembrie","octombrie","noiembrie","decembrie"];
 const dayNames = ["duminică","luni","marți","miercuri","joi","vineri","sâmbătă"];
 const iso = d => d.toISOString().slice(0, 10);
@@ -283,6 +337,14 @@ function toast(msg) {
 const hoursFor = d => state.hours[d] || null; // [deschidere, închidere] în minute, sau null dacă nu se fac programări
 // Cea mai târzie oră de start: programarea se termină până la ora de închidere; dacă durează mai mult decât programul zilei, începe la deschidere și poate depăși programul
 const latestStart = (d, h) => Math.max(h[0], h[1] - d);
+// Intervalele ocupate ale unei zile. La modificare, programarea veche nu își blochează singură orele.
+function busyOf(date) {
+  const list = state.busy[date] || [], e = state.edit;
+  if (!e || e.date !== date) return list;
+  const a = Math.floor(toMin(e.start) / STEP) * STEP, b = Math.ceil(toMin(e.end) / STEP) * STEP;
+  const i = list.findIndex(x => x[0] === a && x[1] === b);
+  return i < 0 ? list : list.filter((x, k) => k !== i);
+}
 // Ora de start s este liberă: durata serviciilor nu se suprapune cu nicio programare sau eveniment
 function slotFree(date, h, busy, s, dur) {
   const e = s + dur;
@@ -290,7 +352,7 @@ function slotFree(date, h, busy, s, dur) {
 }
 // Există cel puțin un interval liber, de durata dată, în ziua respectivă?
 function hasSlot(date, dur) {
-  const h = hoursFor(date), busy = state.busy[date] || [];
+  const h = hoursFor(date), busy = busyOf(date);
   if (!h) return false;
   for (let s = h[0]; s <= latestStart(dur, h); s += STEP) if (slotFree(date, h, busy, s, dur)) return true;
   return false;
@@ -299,7 +361,7 @@ function slotStillOk() {
   const h = hoursFor(state.date);
   if (!h || state.time === null) return false;
   const dur = totalMin();
-  return state.time >= h[0] && state.time <= latestStart(dur, h) && slotFree(state.date, h, state.busy[state.date] || [], state.time, dur);
+  return state.time >= h[0] && state.time <= latestStart(dur, h) && slotFree(state.date, h, busyOf(state.date), state.time, dur);
 }
 // După o reîncărcare a datelor: scoate selecțiile care nu mai sunt valide și anunță (dacă nu e quiet)
 function revalidate(msg, quiet) {
@@ -451,7 +513,7 @@ function scrollToCalOnce() {
 }
 let scrollTimer;
 function armScroll(ms) { clearTimeout(scrollTimer); scrollTimer = setTimeout(scrollToCalOnce, ms); } // se repornește la fiecare bifare/debifare
-function finishRange() { rangeDone = true; armScroll(900); }
+function finishRange() { rangeDone = true; if (state.edit && !state.date) pickEditDate(); armScroll(900); }
 function syncVisibility() {
   $("s2").hidden = !state.services.length;
   $("s3").hidden = !state.date;
@@ -472,7 +534,7 @@ function renderSlots(animate) {
   if (!state.services.length || !state.date) { $("slotsHint").hidden = false; $("slotsHint").textContent = "Alege mai întâi serviciile și ziua."; return; }
   const h = hoursFor(state.date);
   if (!h) return;
-  const busy = state.busy[state.date] || [];
+  const busy = busyOf(state.date);
   $("slotsHint").hidden = true;
   let any = false, i = 0;
   const dur = totalMin();
@@ -499,8 +561,152 @@ function showForm() {
   $("formSec").hidden = false;
 }
 
+// ---- Acces: emailul trebuie să fie în foaia Google a salonului, apoi se confirmă cu un cod primit pe email (totul se verifică în script) ----
+const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
+// Memoria browserului poate lipsi (navigare privată): atunci intrarea ține doar cât pagina e deschisă
+const store = (area, key, v) => { try { const s = window[area]; if (v === undefined) return s.getItem(key) || ""; v ? s.setItem(key, v) : s.removeItem(key); } catch (e) {} return ""; };
+const account = {
+  email: "", token: "",
+  load() { try { const a = JSON.parse(store("localStorage", "programari_cont") || "{}"); this.email = a.email || ""; this.token = a.token || ""; } catch (e) {} return !!(this.email && this.token); },
+  save(email, token) { this.email = email; this.token = token; store("localStorage", "programari_cont", email ? JSON.stringify({ email, token }) : ""); }
+};
+let codeEmail = ""; // adresa la care s-a trimis codul; goală = suntem la pasul cu emailul
+const postJson = body => fetchJson(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }, 30000);
+function gateStep(email) { // "" = pasul cu emailul, altfel pasul cu codul
+  codeEmail = email; store("sessionStorage", "programari_cod", email); // dacă telefonul reîncarcă pagina cât timp clienta caută codul, rămâne la acest pas
+  $("gateEmail").hidden = !!email; $("codeStep").hidden = $("codeLinks").hidden = !email;
+  $("codeTo").textContent = email; $("gateCode").value = ""; $("gateMsg").hidden = true;
+}
+const gateInput = () => $(codeEmail ? "gateCode" : "gateEmail");
+function gateError(msg) { $("gateMsg").textContent = msg; $("gateMsg").hidden = false; gateInput().setAttribute("aria-invalid", "true"); gateInput().focus(); }
+function showGate(msg) {
+  account.save("", ""); gateStep(msg ? "" : store("sessionStorage", "programari_cod"));
+  view(""); $("bar").hidden = true; $("hero").hidden = true; $("gate").hidden = false;
+  if (msg) gateError(msg);
+}
+function enter(email, token) {
+  account.save(email, token); gateStep(""); $("email").value = email; $("whoEmail").textContent = email;
+  $("gate").hidden = true; $("hero").hidden = false; $("bar").hidden = false; view("book");
+}
+async function gateRun(label, work) {
+  const btn = $("gateBtn");
+  if (btn.disabled) return;
+  $("gateMsg").hidden = true; btn.disabled = $("resend").disabled = $("otherEmail").disabled = true; btn.textContent = label;
+  try { await work(); } catch (err) { console.error(err); gateError("Nu am putut verifica. Încearcă din nou în câteva momente."); }
+  btn.disabled = $("resend").disabled = $("otherEmail").disabled = false; btn.textContent = "Intră";
+}
+async function requestCode(email) {
+  if (!APPS_SCRIPT_URL) { enter(email, "demo"); return; }
+  const j = await postJson({ action: "login", email });
+  if (!j.ok) throw new Error(j.error);
+  if (!j.access) { gateStep(""); gateError("Acest email nu este pe lista de cliente. Verifică dacă l-ai scris corect sau contactează-ne ca să te adăugăm."); return; }
+  if (!j.sent) { gateError(j.error || "Nu am putut trimite codul. Încearcă din nou mai târziu."); return; }
+  gateStep(email); $("gateCode").focus();
+}
+async function checkCode() {
+  const email = codeEmail, j = await postJson({ action: "verify", email, code: $("gateCode").value });
+  if (j.ok && j.token) { enter(email, j.token); window.scrollTo({ top: 0 }); }
+  else gateError(j.error || "Codul nu este corect. Mai încearcă.");
+}
+["gateEmail", "gateCode"].forEach(id => $(id).addEventListener("input", () => { $("gateMsg").hidden = true; $(id).removeAttribute("aria-invalid"); }));
+$("gateForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (codeEmail) {
+    if ($("gateCode").value.replace(/\D/g, "").length !== 6) { gateError("Codul are 6 cifre."); return; }
+    gateRun("Se verifică…", checkCode); return;
+  }
+  const email = $("gateEmail").value.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) { gateError("Scrie o adresă de email corectă."); return; }
+  gateRun("Se trimite codul…", () => requestCode(email));
+});
+$("resend").addEventListener("click", () => gateRun("Se trimite codul…", () => requestCode(codeEmail)));
+$("otherEmail").addEventListener("click", () => { gateStep(""); $("gateEmail").focus(); });
+$("logout").addEventListener("click", () => { account.save("", ""); location.reload(); });
+
+// ---- Paginile din cont: programare nouă / programările mele ----
+function view(v) { // "book", "mine", "done" sau "" (nimic, la intrare)
+  $("flow").hidden = v !== "book"; $("mine").hidden = v !== "mine"; $("done").hidden = v !== "done";
+  $("tabBook").setAttribute("aria-pressed", String(v === "book" && !state.edit)); $("tabMine").setAttribute("aria-pressed", String(v === "mine" || (v === "book" && !!state.edit)));
+}
+const toTop = () => window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
+const mk = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
+let mineLoading = false;
+function openMine() { stopEdit(); view("mine"); toTop(); loadMine(); }
+async function loadMine() {
+  if (mineLoading) return;
+  mineLoading = true; $("mineRetry").hidden = true; $("mineMsg").hidden = false; $("mineMsg").textContent = "Se încarcă…";
+  try {
+    const j = APPS_SCRIPT_URL ? await postJson({ action: "account", email: account.email, token: account.token }) : { ok: true, upcoming: [], history: [] };
+    if (j.relogin) showGate("Te rugăm să intri din nou cu emailul tău.");
+    else if (j.noAccess) showGate("Acest email nu mai este pe lista de cliente. Contactează-ne dacă e o greșeală.");
+    else if (!j.ok) throw new Error(j.error);
+    else renderMine(j);
+  } catch (e) {
+    console.error(e); $("upcoming").innerHTML = ""; $("histCard").hidden = true;
+    $("mineMsg").textContent = "Nu am putut încărca programările."; $("mineRetry").hidden = false;
+  }
+  mineLoading = false;
+}
+function renderMine(j) {
+  $("mineMsg").hidden = j.upcoming.length > 0; $("mineMsg").textContent = "Nu ai programări viitoare.";
+  $("upcoming").innerHTML = ""; $("history").innerHTML = ""; $("histCard").hidden = !j.history.length;
+  j.upcoming.forEach(b => {
+    const box = mk("div", "appt"), acts = mk("div", "acts");
+    box.append(mk("p", "when", longDate(b.date) + ", " + b.start + "–" + b.end), mk("p", "", b.service));
+    if (b.note) box.append(mk("p", "hint", "Mențiuni: " + b.note));
+    const btn = (label, cls, fn) => { const x = mk("button", "act" + cls, label); x.type = "button"; x.addEventListener("click", fn); return x; };
+    const normal = () => acts.replaceChildren(btn("Modifică", " main", () => startEdit(b)), btn("Anulează", "", ask));
+    const ask = () => { const no = btn("Nu", "", normal); acts.replaceChildren(mk("span", "", "Sigur o anulezi?"), btn("Da, anulează", " main", e => doCancel(b, acts, e.target)), no); no.focus(); };
+    normal(); box.append(acts); $("upcoming").append(box);
+  });
+  j.history.forEach(b => { const li = mk("li", "", b.service); li.append(mk("br"), mk("span", "", longDate(b.date) + ", " + b.start)); $("history").append(li); });
+}
+async function doCancel(b, acts, btn) {
+  acts.querySelectorAll("button").forEach(x => { x.disabled = true; }); btn.textContent = "Se anulează…";
+  try {
+    const j = await postJson({ action: "cancel", id: b.id, t: b.t });
+    if (!j.ok) toast(j.error || "Nu am putut anula programarea.");
+  } catch (e) { console.error(e); toast("Nu am putut confirma anularea. Verifică lista de mai jos."); }
+  await loadMine(); refreshSilently(true);
+}
+
+// ---- Modificarea unei programări: aceiași pași ca la una nouă, completați cu datele ei ----
+function setServices(names) {
+  SERVICES.forEach(s => { $("svc-" + s.id).checked = names.includes(s.name); });
+  state.services = SERVICES.filter(s => names.includes(s.name));
+}
+function startEdit(b) {
+  state.edit = b; state.date = null; state.time = null; state.rid = state.ridKey = state.okEmail = null;
+  setServices(b.service.split(" + "));
+  $("nume").value = b.name; $("note").value = b.note; $("result").hidden = true; $("warn").hidden = true;
+  $("editTxt").textContent = "Modifici: " + b.service + " – " + longDate(b.date) + ", ora " + b.start; $("editBar").hidden = false;
+  $("send").textContent = sendLabel(); calScrolled = true; // rămâne sus, ca să vadă ce modifică
+  pickEditDate(); view("book"); toTop();
+}
+// Ziua și ora actuale rămân alese, dacă sunt în calendarul paginii (se apelează din nou după încărcarea datelor)
+function pickEditDate() {
+  const b = state.edit, m = toMin(b.start);
+  if (hoursFor(b.date)) {
+    state.date = b.date; state.time = m;
+    if (!state.services.length || !hasSlot(b.date, totalMin())) { state.date = null; state.time = null; } else if (!slotStillOk()) state.time = null;
+    viewY = +b.date.slice(0, 4); viewM = +b.date.slice(5, 7) - 1;
+  }
+  refreshServices(); renderCal(); renderSlots(false);
+}
+function stopEdit() {
+  if (!state.edit) return;
+  state.edit = null; state.date = null; state.time = null; state.rid = state.ridKey = null;
+  setServices([]); $("note").value = ""; $("editBar").hidden = true; $("result").hidden = true; $("send").textContent = sendLabel();
+  refreshServices(); renderCal(); renderSlots(false);
+}
+$("tabBook").addEventListener("click", () => { if (state.sending) return; stopEdit(); view("book"); });
+$("tabMine").addEventListener("click", () => { if (!state.sending) openMine(); });
+$("editStop").addEventListener("click", () => { if (!state.sending) openMine(); });
+$("seeMine").addEventListener("click", openMine);
+$("mineRetry").addEventListener("click", loadMine);
+
 // ---- Trimitere ----
-const sendLabel = () => state.okEmail && state.okEmail === $("email").value.trim().toLowerCase() ? "Da, fă și această programare" : "Trimite programarea";
+const sendLabel = () => state.edit ? "Salvează modificările" : state.okEmail && state.okEmail === $("email").value.trim().toLowerCase() ? "Da, fă și această programare" : "Trimite programarea";
 const specs = [["nume", v => v.length > 1], ["email", v => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(v)]];
 specs.forEach(([id]) => $(id).addEventListener("input", e => { e.target.closest(".field").classList.remove("invalid"); e.target.removeAttribute("aria-invalid"); }));
 
@@ -543,32 +749,38 @@ $("send").addEventListener("click", async () => {
   const btn = $("send"); state.sending = true; btn.disabled = true; btn.textContent = "Se trimite…";
   const email = $("email").value.trim().toLowerCase();
   // Cod unic per cerere: dacă răspunsul se pierde și fata apasă din nou, scriptul nu face o a doua programare
-  const key = JSON.stringify([state.services.map(s => s.id), state.date, state.time, email]);
+  const edit = state.edit;
+  const key = JSON.stringify([state.services.map(s => s.id), state.date, state.time, email].concat(edit ? [edit.id, $("nume").value, $("note").value] : []));
   if (key !== state.ridKey) { state.ridKey = key; state.rid = uid(); }
   const payload = {
     services: state.services.map(s => s.name), service: state.services.map(s => s.name).join(" + "), minutes: totalMin(),
     date: state.date, start: hhmm(state.time), rid: state.rid, website: $("website").value,
-    name: $("nume").value.trim(), email: email, note: $("note").value.trim(),
+    name: $("nume").value.trim(), email: email, token: account.token, note: $("note").value.trim(),
     warnExisting: state.okEmail !== email
   };
+  if (edit) Object.assign(payload, { action: "modify", id: edit.id, t: edit.t });
   try {
     let j;
     if (!APPS_SCRIPT_URL) { j = { ok: true, demo: true }; }
     else { j = await fetchJson(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload) }, 30000); }
     if (j.ok) {
-      $("doneTitle").textContent = "Programare confirmată: " + payload.service + ", " + longDate(payload.date) + ", " + payload.start;
+      $("doneTitle").textContent = (edit ? "Programare modificată: " : "Programare confirmată: ") + payload.service + ", " + longDate(payload.date) + ", " + payload.start;
       $("doneText").textContent = j.demo
         ? "Mod demonstrativ: nimic nu a fost salvat și nu s-a trimis niciun email."
         : j.dup
           ? "Programarea ta era deja înregistrată. Verifică emailul " + email + " (și folderul Spam) pentru confirmare."
           : j.emailSent
             ? "Ți-am trimis un email de confirmare la " + email + ", cu butonul pentru a adăuga programarea în Google Calendar. Dacă nu îl găsești, verifică și folderul Spam."
-            : "Programarea este înregistrată, dar nu am putut trimite emailul de confirmare. Salvează-ți data și ora.";
-      $("flow").hidden = true; $("done").hidden = false;
+            : (edit ? "Modificarea este salvată" : "Programarea este înregistrată") + ", dar nu am putut trimite emailul de confirmare. Salvează-ți data și ora.";
+      stopEdit(); view("done");
       window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
       confetti();
       state.time = null; state.rid = state.ridKey = state.okEmail = null;
       state.sending = false; refreshSilently(true); // actualizează calendarul pe ascuns, fără mesaje
+    } else if (j.relogin) {
+      showGate("Te rugăm să intri din nou cu emailul tău.");
+    } else if (j.noAccess) { // scoasă din listă între timp
+      showGate("Acest email nu mai este pe lista de cliente. Contactează-ne dacă e o greșeală.");
     } else if (j.existing) {
       state.okEmail = email;
       showExisting(payload.name, j.existing);
@@ -581,17 +793,18 @@ $("send").addEventListener("click", async () => {
     }
   } catch (e) {
     console.error(e);
-    fail("Nu am putut confirma dacă programarea s-a făcut. Verifică-ți emailul (și folderul Spam): dacă ai primit confirmarea, programarea e făcută. Dacă nu, apasă din nou „Trimite programarea” – nu se va dubla.");
+    fail("Nu am putut confirma dacă programarea s-a făcut. Verifică-ți emailul (și folderul Spam): dacă ai primit confirmarea, programarea e făcută. Dacă nu, apasă din nou „" + sendLabel() + "” – nu se va dubla.");
   }
   state.sending = false; btn.disabled = false; btn.textContent = sendLabel();
 });
 
 $("again").addEventListener("click", () => {
-  state.time = null; $("done").hidden = true; $("flow").hidden = false;
+  state.time = null; view("book");
   renderCal(); renderSlots(true); window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
 });
 
 $("goCal").addEventListener("click", () => goTo($("s2")));
+if (account.load()) enter(account.email, account.token); else showGate();
 renderCal();
 syncVisibility();
 if (APPS_SCRIPT_URL) startRange(); // cu adresa setată, datele se încarcă în fundal încă de la intrare
