@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Anulare programare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --pink:#F875AA; --blush:#FDEDED; --mint:#EDFFF0; --sky:#AEDEFC;
+  --ink:#3B2230; --muted:#7A6071; --line:rgba(59,34,48,.14);
+  --card:rgba(253,237,237,.74); --solid:#fff;
+  --glow:rgba(248,117,170,.55); --shadow:rgba(59,34,48,.22); --strike:rgba(59,34,48,.5);
+  --ok:#2E9E5B; --okink:#14532d; --err:#C0264B; --errbg:#fff0f3;
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;min-height:100vh}
+/* fundal lava lamp */
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--blush)}
+.lava{position:absolute;inset:0;filter:url(#goo);opacity:.62}
+.lava i{position:absolute;display:block;width:var(--s);height:var(--s);left:var(--x);top:var(--y);background:var(--c);
+  border-radius:60% 40% 55% 45%/50% 60% 40% 50%;
+  animation:morph var(--d1) ease-in-out infinite alternate,drift var(--d2) ease-in-out infinite alternate}
+@keyframes morph{50%{border-radius:40% 60% 45% 55%/60% 40% 60% 40%}to{border-radius:55% 45% 60% 40%/45% 55% 45% 55%}}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(var(--tx),var(--ty)) scale(1.18)}}
+main{max-width:460px;margin:0 auto;padding:56px 16px}
+.card{background:var(--card);border:1px solid #fff;border-radius:24px;padding:26px 22px;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 22px 36px -26px var(--shadow)}
+h1{font:800 32px/1.1 "Bricolage Grotesque",Figtree,sans-serif;letter-spacing:-.03em;margin:0 0 10px}
+p{margin:0 0 14px}
+.when{background:var(--mint);border-radius:18px;padding:16px 18px;margin-bottom:18px}
+.when b{display:block;font:700 22px/1.3 "Bricolage Grotesque",Figtree,sans-serif}
+.btn{display:block;width:100%;text-align:center;text-decoration:none;font:700 16px Figtree,sans-serif;color:var(--ink);background:var(--pink);border:2px solid var(--pink);border-radius:999px;padding:13px;margin-top:10px;cursor:pointer}
+.btn.alt{background:transparent}
+.btn:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.btn:disabled{opacity:.6;cursor:wait}
+.err{color:var(--err)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <filter id="goo"><feGaussianBlur in="SourceGraphic" stdDeviation="22" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -9"/></filter>
+</defs></svg>
+<div class="bg" aria-hidden="true"><div class="lava">
+  <i style="--s:46vmax;--x:-12%;--y:-8%;--c:#F875AA;--tx:22vmax;--ty:26vh;--d1:11s;--d2:24s"></i>
+  <i style="--s:34vmax;--x:62%;--y:4%;--c:#AEDEFC;--tx:-20vmax;--ty:34vh;--d1:13s;--d2:28s"></i>
+  <i style="--s:30vmax;--x:8%;--y:58%;--c:#AEDEFC;--tx:26vmax;--ty:-30vh;--d1:10s;--d2:22s"></i>
+  <i style="--s:40vmax;--x:58%;--y:62%;--c:#F875AA;--tx:-24vmax;--ty:-34vh;--d1:14s;--d2:30s"></i>
+  <i style="--s:26vmax;--x:34%;--y:30%;--c:#EDFFF0;--tx:14vmax;--ty:24vh;--d1:9s;--d2:20s"></i>
+  <i style="--s:22vmax;--x:78%;--y:38%;--c:#EDFFF0;--tx:-30vmax;--ty:20vh;--d1:12s;--d2:26s"></i>
+</div></div>
+
+<main><div class="card" aria-live="polite">
+  <h1 id="title">Un moment…</h1>
+  <p id="text">Căutăm programarea ta.</p>
+  <div class="when" id="when" hidden><b id="day"></b><b id="hours"></b><span id="service"></span></div>
+  <p class="err" id="err" hidden role="alert"></p>
+  <button type="button" class="btn" id="cancel" hidden>Anulează programarea</button>
+  <a class="btn alt" id="home" href="programari.html" hidden></a>
+</div></main>
+<script>
+// Aceeași adresă /exec ca în programari.html. Goală = previzualizare cu date de exemplu.
+const APPS_SCRIPT_URL = "";
+const $ = id => document.getElementById(id);
+const q = new URLSearchParams(location.search), id = q.get("id"), t = q.get("t");
+
+function show(title, text, home) {
+  $("title").textContent = title; $("text").textContent = text;
+  $("err").hidden = $("when").hidden = $("cancel").hidden = true;
+  $("home").hidden = !home; $("home").textContent = home || "";
+}
+async function call(url, opts) {
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 30000);
+  try { return await (await fetch(url, { ...opts, signal: ctl.signal })).json(); }
+  finally { clearTimeout(timer); }
+}
+const invalid = () => show("Link invalid", "Deschide din nou linkul din emailul de confirmare sau răspunde la acel email.", "Mergi la programări");
+const gone = () => show("Programarea este deja anulată", "Nu mai ai nimic de făcut.", "Fă o programare nouă");
+
+async function load() {
+  if (APPS_SCRIPT_URL && (!id || !t)) return invalid();
+  let j;
+  try {
+    j = APPS_SCRIPT_URL
+      ? await call(APPS_SCRIPT_URL + "?action=booking&id=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(t))
+      : { ok: true, booking: { service: "Manichiură semi simplă (exemplu)", date: "2027-01-12", start: "18:00", end: "19:30" } };
+    if (!j.ok && j.error !== "Link invalid") throw new Error(j.error);
+  } catch (e) {
+    show("Nu am putut încărca programarea", "Verifică internetul și încearcă din nou.");
+    $("cancel").textContent = "Încearcă din nou"; $("cancel").hidden = false; $("cancel").onclick = () => location.reload();
+    return;
+  }
+  if (!j.ok) return invalid();
+  if (j.already) return gone();
+  const b = j.booking;
+  if (b.past) show("Nu se mai poate anula", "Programarea a început deja sau a trecut.", "Fă o programare nouă");
+  else show("Anulezi programarea?", "Ora va deveni liberă pentru altcineva.", "Păstrez programarea");
+  $("day").textContent = new Date(b.date + "T12:00:00Z").toLocaleDateString("ro-RO", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  $("hours").textContent = b.start + "–" + b.end; $("service").textContent = b.service; $("when").hidden = false;
+  $("cancel").hidden = !!b.past;
+}
+
+$("cancel").onclick = async () => {
+  const btn = $("cancel"); btn.disabled = true; btn.textContent = "Se anulează…"; $("err").hidden = true;
+  try {
+    const j = APPS_SCRIPT_URL
+      ? await call(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "cancel", id, t }) })
+      : { ok: true };
+    if (!j.ok) throw new Error(j.error);
+    if (j.already) return gone();
+    show("Programare anulată", "Dacă ai adăugat-o în calendarul tău, șterge-o și de acolo.", "Fă o programare nouă");
+  } catch (e) {
+    $("err").textContent = "Nu am putut confirma anularea. Apasă din nou."; $("err").hidden = false;
+    btn.disabled = false; btn.textContent = "Anulează programarea";
+  }
+};
+load();
+</script>
+</body>
+</html>
