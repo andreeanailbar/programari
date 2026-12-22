@@ -264,7 +264,7 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
       <div class="summary" id="summary"></div>
       <p class="reqnote"><span class="req">*</span> câmp obligatoriu</p>
       <div class="field"><label for="nume">Nume <span class="req" aria-hidden="true">*</span></label><input type="text" id="nume" autocomplete="name" required aria-required="true"></div>
-      <div class="field"><label for="email">Email <span class="req" aria-hidden="true">*</span> <span class="sub">· aici primești confirmarea</span></label><input type="email" id="email" autocomplete="email" readonly required aria-required="true"></div>
+      <div class="field"><label for="email">Email <span class="req" aria-hidden="true">*</span> <span class="sub" id="emailSub">· aici primești confirmarea</span></label><input type="email" id="email" autocomplete="email" readonly required aria-required="true"></div>
       <div class="field"><label for="note">Mențiuni <span class="tag">opțional</span></label><textarea id="note" rows="2"></textarea></div>
       <div class="hp" aria-hidden="true"><label>Nu completa acest câmp<input type="text" id="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="warn" id="warn" hidden role="status"></div>
@@ -555,9 +555,9 @@ const EMAIL_RE = /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/;
 // Memoria browserului poate lipsi (navigare privată): atunci intrarea ține doar cât pagina e deschisă
 const store = (area, key, v) => { try { const s = window[area]; if (v === undefined) return s.getItem(key) || ""; v ? s.setItem(key, v) : s.removeItem(key); } catch (e) {} return ""; };
 const account = {
-  email: "", token: "",
-  load() { try { const a = JSON.parse(store("localStorage", "programari_cont") || "{}"); this.email = a.email || ""; this.token = a.token || ""; } catch (e) {} return !!(this.email && this.token); },
-  save(email, token) { this.email = email; this.token = token; store("localStorage", "programari_cont", email ? JSON.stringify({ email, token }) : ""); }
+  email: "", token: "", admin: false, // admin: proprietara, care poate face programări și pe emailul unei cliente (scriptul verifică)
+  load() { try { const a = JSON.parse(store("localStorage", "programari_cont") || "{}"); this.email = a.email || ""; this.token = a.token || ""; this.admin = !!a.admin; } catch (e) {} return !!(this.email && this.token); },
+  save(email, token, admin) { this.email = email; this.token = token; this.admin = !!admin; store("localStorage", "programari_cont", email ? JSON.stringify({ email, token, admin: this.admin }) : ""); }
 };
 let codeEmail = ""; // adresa la care s-a trimis codul; goală = suntem la pasul cu emailul
 const postJson = body => fetchJson(APPS_SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) }, 30000);
@@ -573,8 +573,14 @@ function showGate(msg) {
   view(""); $("bar").hidden = true; $("hero").hidden = true; $("gate").hidden = false;
   if (msg) gateError(msg);
 }
-function enter(email, token) {
-  account.save(email, token); gateStep(""); $("email").value = email; $("whoEmail").textContent = email;
+// Emailul din formular: al clientei intrate în cont, blocat. Proprietara îl scrie de fiecare dată, ca programarea să nu ajungă din greșeală pe altcineva.
+function resetEmail() {
+  const own = !account.admin || !!state.edit;
+  $("email").value = own ? account.email : ""; $("email").readOnly = own;
+  $("emailSub").textContent = own ? "· aici primești confirmarea" : "· emailul clientei, ca în foaia ta";
+}
+function enter(email, token, admin) {
+  account.save(email, token, admin); gateStep(""); resetEmail(); $("whoEmail").textContent = email;
   $("gate").hidden = true; $("hero").hidden = false; $("bar").hidden = false; view("book");
 }
 async function gateRun(label, work) {
@@ -594,7 +600,7 @@ async function requestCode(email) {
 }
 async function checkCode() {
   const email = codeEmail, j = await postJson({ action: "verify", email, code: $("gateCode").value });
-  if (j.ok && j.token) { enter(email, j.token); window.scrollTo({ top: 0 }); }
+  if (j.ok && j.token) { enter(email, j.token, j.admin); window.scrollTo({ top: 0 }); }
   else gateError(j.error || "Codul nu este corect. Mai încearcă.");
 }
 ["gateEmail", "gateCode"].forEach(id => $(id).addEventListener("input", () => { $("gateMsg").hidden = true; $(id).removeAttribute("aria-invalid"); }));
@@ -666,7 +672,7 @@ function setServices(names) {
 }
 function startEdit(b) {
   state.edit = b; state.date = null; state.time = null; state.rid = state.ridKey = state.okEmail = null;
-  setServices(b.service.split(" + "));
+  setServices(b.service.split(" + ")); resetEmail();
   $("nume").value = b.name; $("note").value = b.note; $("result").hidden = true; $("warn").hidden = true;
   $("editTxt").textContent = "Modifici: " + b.service + " – " + longDate(b.date) + ", ora " + b.start; $("editBar").hidden = false;
   $("send").textContent = sendLabel(); calScrolled = true; // rămâne sus, ca să vadă ce modifică
@@ -685,7 +691,7 @@ function pickEditDate() {
 function stopEdit() {
   if (!state.edit) return;
   state.edit = null; state.date = null; state.time = null; state.rid = state.ridKey = null;
-  setServices([]); $("note").value = ""; $("editBar").hidden = true; $("result").hidden = true; $("send").textContent = sendLabel();
+  setServices([]); resetEmail(); if (account.admin) $("nume").value = ""; $("note").value = ""; $("editBar").hidden = true; $("result").hidden = true; $("send").textContent = sendLabel();
   refreshServices(); renderCal(); renderSlots(false);
 }
 $("tabBook").addEventListener("click", () => { if (state.sending) return; stopEdit(); view("book"); });
@@ -744,7 +750,7 @@ $("send").addEventListener("click", async () => {
   const payload = {
     services: state.services.map(s => s.name), service: state.services.map(s => s.name).join(" + "), minutes: totalMin(),
     date: state.date, start: hhmm(state.time), rid: state.rid, website: $("website").value,
-    name: $("nume").value.trim(), email: email, token: account.token, note: $("note").value.trim(),
+    name: $("nume").value.trim(), email: email, account: account.email, token: account.token, note: $("note").value.trim(),
     warnExisting: state.okEmail !== email
   };
   if (edit) Object.assign(payload, { action: "modify", id: edit.id, t: edit.t });
@@ -759,9 +765,10 @@ $("send").addEventListener("click", async () => {
         : j.dup
           ? "Programarea ta era deja înregistrată. Verifică emailul " + email + " (și folderul Spam) pentru confirmare."
           : j.emailSent
-            ? "Ți-am trimis un email de confirmare la " + email + ", cu butonul pentru a adăuga programarea în Google Calendar. Dacă nu îl găsești, verifică și folderul Spam."
+            ? (account.admin && !edit ? "Am trimis" : "Ți-am trimis") + " un email de confirmare la " + email + ", cu butonul pentru a adăuga programarea în Google Calendar. Dacă nu îl găsești, verifică și folderul Spam."
             : (edit ? "Modificarea este salvată" : "Programarea este înregistrată") + ", dar nu am putut trimite emailul de confirmare. Salvează-ți data și ora.";
       stopEdit(); view("done");
+      if (account.admin) { resetEmail(); $("nume").value = $("note").value = ""; }
       window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
       confetti();
       state.time = null; state.rid = state.ridKey = state.okEmail = null;
@@ -793,7 +800,7 @@ $("again").addEventListener("click", () => {
 });
 
 $("goCal").addEventListener("click", () => goTo($("s2")));
-if (account.load()) enter(account.email, account.token); else showGate();
+if (account.load()) enter(account.email, account.token, account.admin); else showGate();
 renderCal();
 syncVisibility();
 if (APPS_SCRIPT_URL) startRange(); // cu adresa setată, datele se încarcă în fundal încă de la intrare
