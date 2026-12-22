@@ -224,7 +224,7 @@ button.alt{margin-top:16px;font:600 15px Figtree,sans-serif;background:transpare
 <script>
 // ====== SETĂRI ======
 // Lipește aici adresa web app din Google Apps Script (se termină cu /exec)
-const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwEc4bcWBjBN-rPvWSqLQlAmb3z81RdihHgwhBqzrMIbZthVKFqUQJcL7gbegWBJgqRAg/exec";
+const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw6XRgiHv_tSXTbMypQyGDm0YstB2_1o-MRA0KwozJaxRjxo95_3bN1dhLJ1qFOemq_/exec";
 const TZ = "Europe/Bucharest";
 const STEP = 30;                   // orele se oferă din 30 în 30 de minute
 const DAYS_AHEAD = 70;             // cu câte zile înainte se poate face o programare
@@ -256,7 +256,8 @@ const $ = id => document.getElementById(id);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const goTo = el => setTimeout(() => el.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" }), 80);
 const state = { services: [], date: null, time: null, busy: {}, hours: {}, special: {}, loading: false, down: false,
-  refreshing: false, sending: false, loadedAt: 0, rid: null, ridKey: null };
+  refreshing: false, sending: false, loadedAt: 0, rid: null, ridKey: null,
+  okEmail: null }; // adresa pentru care s-a afișat deja avertismentul despre alte programări viitoare
 const fmtDur = m => (m >= 60 ? Math.floor(m / 60) + "h" : "") + (m % 60 ? " " + (m % 60) + "m" : "");
 const hhmm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
 const monthNames = ["ianuarie","februarie","martie","aprilie","mai","iunie","iulie","august","septembrie","octombrie","noiembrie","decembrie"];
@@ -495,8 +496,11 @@ function showForm() {
 }
 
 // ---- Trimitere ----
+const sendLabel = () => state.okEmail && state.okEmail === $("email").value.trim().toLowerCase() ? "Da, fă și această programare" : "Trimite programarea";
 const specs = [["nume", v => v.length > 1], ["email", v => /^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$/.test(v)]];
 specs.forEach(([id]) => $(id).addEventListener("input", e => { e.target.closest(".field").classList.remove("invalid"); e.target.removeAttribute("aria-invalid"); }));
+
+$("email").addEventListener("input", () => { if (!state.sending) $("send").textContent = sendLabel(); });
 
 function confetti() {
   if (REDUCED) return;
@@ -529,7 +533,8 @@ $("send").addEventListener("click", async () => {
   const payload = {
     services: state.services.map(s => s.name), service: state.services.map(s => s.name).join(" + "), minutes: totalMin(),
     date: state.date, start: hhmm(state.time), rid: state.rid, website: $("website").value,
-    name: $("nume").value.trim(), email: email, note: $("note").value.trim()
+    name: $("nume").value.trim(), email: email, note: $("note").value.trim(),
+    warnExisting: state.okEmail !== email
   };
   try {
     let j;
@@ -547,8 +552,11 @@ $("send").addEventListener("click", async () => {
       $("flow").hidden = true; $("done").hidden = false;
       window.scrollTo({ top: 0, behavior: REDUCED ? "auto" : "smooth" });
       confetti();
-      state.time = null; state.rid = state.ridKey = null;
+      state.time = null; state.rid = state.ridKey = state.okEmail = null;
       state.sending = false; refreshSilently(true); // actualizează calendarul pe ascuns, fără mesaje
+    } else if (j.existing) {
+      state.okEmail = email;
+      fail("Ai deja " + (j.existing === 1 ? "o programare viitoare" : j.existing + " programări viitoare") + " cu această adresă de email. Dacă o vrei și pe aceasta, apasă din nou butonul de mai sus.");
     } else {
       const msg = j.error || "Nu s-a putut face programarea.";
       state.sending = false;
@@ -560,7 +568,7 @@ $("send").addEventListener("click", async () => {
     console.error(e);
     fail("Nu am putut confirma dacă programarea s-a făcut. Verifică-ți emailul (și folderul Spam): dacă ai primit confirmarea, programarea e făcută. Dacă nu, apasă din nou „Trimite programarea” – nu se va dubla.");
   }
-  state.sending = false; btn.disabled = false; btn.textContent = "Trimite programarea";
+  state.sending = false; btn.disabled = false; btn.textContent = sendLabel();
 });
 
 $("again").addEventListener("click", () => {
